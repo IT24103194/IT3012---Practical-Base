@@ -1,6 +1,6 @@
-# visual_grid_game.py
 import random
 import tkinter as tk
+from agent import SearchAgent  # Import the SearchAgent
 
 class VisualGridHuntGame:
     """A flexible Pacman-style grid environment with support for configurable opponents, larger scales, and traps."""
@@ -47,7 +47,7 @@ class VisualGridHuntGame:
         self.collision = False
 
     def get_percept(self) -> dict:
-        """Local sensing for partial observability."""
+        """Local sensing + global world model state for goal-based search planning."""
         x, y = self.agent_pos
         food_here = (x, y) in self.food_positions
         toxin_here = (x, y) in self.toxic_traps
@@ -63,11 +63,17 @@ class VisualGridHuntGame:
         opponent_ahead = [next_x, next_y] in self.opponents
         
         return {
+            'agent_pos': list(self.agent_pos),
             'food_here': food_here,
             'toxin_here': toxin_here,
             'wall_ahead': wall_ahead,
             'opponent_ahead': opponent_ahead,
-            'collision': self.collision
+            'collision': self.collision,
+            # Global World Model for Planning Agents
+            'grid_size': (self.width, self.height),
+            'walls': list(self.walls),
+            'toxic_traps': list(self.toxic_traps),
+            'all_food': list(self.food_positions)
         }
 
     def execute_action(self, action: str):
@@ -109,56 +115,9 @@ class VisualGridHuntGame:
                 self.collision = True
 
     def is_done(self) -> bool:
-        return len(self.food_positions) == 0 or self.steps >= 60 or self.collision
+        return len(self.food_positions) == 0 or self.steps >= 200 or self.collision
 
 
-# ==========================================
-# AGENT ARCHITECTURES
-# ==========================================
-
-class SimpleReflexAgent:
-    """An agent that acts solely on the current percept, with no memory."""
-    def sense_and_act(self, percept):
-        if percept['toxin_here']:
-            return 'Down'
-        elif percept['wall_ahead'] or percept['opponent_ahead']:
-            return 'Left'
-        else:
-            return 'Up'
-
-class ModelBasedAgent:
-    """An agent that maintains internal state to avoid getting stuck in loops."""
-    
-    def __init__(self):
-        # Memory to track the current state of the agent
-        self.last_action = None
-        self.stuck_counter = 0  # Tracks how many times we've hit consecutive walls
-
-    def sense_and_act(self, percept):
-        # 1. Update State (Transition Model)
-        if percept['wall_ahead']:
-            self.stuck_counter += 1
-        else:
-            self.stuck_counter = 0  # Reset if the path is clear
-
-        # 2. Decision Logic based on Percept + Memory
-        if percept['toxin_here']:
-            action = 'Down'
-            
-        elif percept['wall_ahead'] or percept['opponent_ahead']:
-            # Querying memory: Have I already tried turning left and hit a wall again?
-            if self.stuck_counter > 1:
-                action = 'Right'  # Break the loop by trying a new direction
-                self.stuck_counter = 0  # Reset memory after taking evasion action
-            else:
-                action = 'Left'
-                
-        else:
-            action = 'Up'
-
-        # 3. Save the action to memory for the next cycle
-        self.last_action = action
-        return action
 # ==========================================
 # GUI AND MAIN LOOP
 # ==========================================
@@ -210,7 +169,7 @@ class GridGameGUI:
             x1 = ox * self.cell_size + offset
             y1 = (self.env.height - 1 - oy) * self.cell_size + offset
             self.canvas.create_rectangle(x1, y1, x1 + self.cell_size * 0.6, y1 + self.cell_size * 0.6, fill="#990000", outline="#7a0000")
-                                         
+                                     
         for tx, ty in self.env.toxic_traps:
             offset = self.cell_size * 0.25
             x1 = tx * self.cell_size + offset
@@ -231,8 +190,9 @@ class GridGameGUI:
     def run_loop(self):
         self.btn.config(state="disabled")
         
-        # Using the Simple Reflex Agent!
-        agent = ModelBasedAgent()
+        # Instantiate the SearchAgent and configure the desired search strategy ('BFS', 'DFS', or 'UCS')
+        agent = SearchAgent()
+        agent.active_algo = 'DFS' 
 
         def step():
             if not self.env.is_done():
@@ -241,7 +201,7 @@ class GridGameGUI:
                 self.env.execute_action(action)
 
                 self.draw_grid()
-                self.label.config(text=f"Score: {self.env.score} | Steps: {self.env.steps} | Action: {action}")
+                self.label.config(text=f"Score: {self.env.score} | Steps: {self.env.steps} | Algo: {agent.active_algo} | Action: {action}")
                 self.root.after(250, step)
             else:
                 end_text = f"Collision! Game Over! Final Score: {self.env.score}" if self.env.collision else f"Finished! Final Score: {self.env.score}"
