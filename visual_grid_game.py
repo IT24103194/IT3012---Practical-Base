@@ -203,7 +203,33 @@ class GridGameGUI:
 
         def step():
             if not self.env.is_done():
-                action = random.choice(['Up', 'Down', 'Left', 'Right'])
+                
+                # --- START SMART AGENT LOGIC ---
+                ax, ay = self.env.agent_pos
+                possible_actions = ['Up', 'Down', 'Left', 'Right']
+                safe_actions = []
+
+                # Predict where each action will land
+                for act in possible_actions:
+                    nx, ny = ax, ay
+                    if act == 'Up': ny = min(self.env.height - 1, ny + 1)
+                    elif act == 'Down': ny = max(0, ny - 1)
+                    elif act == 'Left': nx = max(0, nx - 1)
+                    elif act == 'Right': nx = min(self.env.width - 1, nx + 1)
+                    
+                    next_pos = (nx, ny)
+
+                    # Only add the action if it avoids walls and toxic traps
+                    if next_pos not in self.env.walls and next_pos not in self.env.toxic_traps:
+                        safe_actions.append(act)
+
+                # Pick randomly from SAFE actions. If trapped everywhere, pick randomly.
+                if safe_actions:
+                    action = random.choice(safe_actions)
+                else:
+                    action = random.choice(possible_actions)
+                # --- END SMART AGENT LOGIC ---
+
                 self.env.execute_action(action)
 
                 self.draw_grid()
@@ -215,7 +241,6 @@ class GridGameGUI:
                 self.btn.config(state="normal")
 
         step()
-
 
 if __name__ == "__main__":
     root = tk.Tk()
