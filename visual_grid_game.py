@@ -66,13 +66,13 @@ class VisualGridHuntGame:
             'agent_pos': list(self.agent_pos),
             'food_here': food_here,
             'toxin_here': toxin_here,
+            'toxic_traps': self.toxic_traps,
             'wall_ahead': wall_ahead,
             'opponent_ahead': opponent_ahead,
             'collision': self.collision,
             # Global World Model for Planning Agents
             'grid_size': (self.width, self.height),
             'walls': list(self.walls),
-            'toxic_traps': list(self.toxic_traps),
             'all_food': list(self.food_positions)
         }
 
@@ -115,7 +115,7 @@ class VisualGridHuntGame:
                 self.collision = True
 
     def is_done(self) -> bool:
-        return len(self.food_positions) == 0 or self.steps >= 200 or self.collision
+        return len(self.food_positions) == 0 or self.steps >= 60 or self.collision
 
 
 # ==========================================
@@ -192,7 +192,7 @@ class GridGameGUI:
         
         # Instantiate the SearchAgent and configure the desired search strategy ('BFS', 'DFS', or 'UCS')
         agent = SearchAgent()
-        agent.active_algo = 'DFS' 
+        agent.active_algo = 'Astar' 
 
         def step():
             if not self.env.is_done():
